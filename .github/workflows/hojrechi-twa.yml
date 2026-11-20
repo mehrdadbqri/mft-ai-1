@@ -1,4 +1,4 @@
-name: Hojrechi TWA 1.5.5 build
+name: Hojrechi TWA 1.5.6 build
 on:
   push:
     branches: [hojrechi-twa-v1.5]
@@ -92,14 +92,14 @@ jobs:
       - name: Upload debug for smoke-testing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.5-debug
+          name: Hojrechi-TWA-1.5.6-debug
           path: hojrechi-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 10
       - name: Upload unsigned release for offline Bazaar signing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.5-unsigned
+          name: Hojrechi-TWA-1.5.6-unsigned
           path: hojrechi-android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.5-debug
+          name: Hojrechi-TWA-1.5.6-debug
           path: tested-apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
@@ -137,6 +137,7 @@ jobs:
             sleep 8
             adb logcat -d -v time -s HojrechiSplash:I > splash-timing.log
             cat splash-timing.log
+            grep -q 'Immediate branded splash visible' splash-timing.log
             grep -q 'Chrome-managed branded splash enabled' splash-timing.log
             # The splash is transferred to the browser; delaying navigation
             # here would reproduce the black gap on slow phones.

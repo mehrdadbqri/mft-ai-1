@@ -1,5 +1,6 @@
 package com.hojrechi.app;
 
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
@@ -13,17 +14,29 @@ import androidx.browser.trusted.TrustedWebActivityDisplayMode;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
 
 /**
- * Android Browser Helper owns the sole native splash. It shows the branded
- * bitmap in this Activity, transfers it to Chrome, and keeps it over the TWA
- * while the page begins rendering. Chrome warm-up must start immediately.
- * The matching website overlay holds the brand until page-load readiness.
+ * Draw the branded bitmap on the very first Activity frame, then immediately
+ * warm up Chrome. Android Browser Helper replaces this view with an identical
+ * bitmap, transfers it into Chrome, and holds it until first web paint.
+ *
+ * Without the initial view, slow devices can show a black window for seconds
+ * while Android Browser Helper is establishing its browser connection.
+ * Both image views use FIT_CENTER so the hand-off never flashes cropped art.
  */
 public final class HojrechiLauncherActivity extends LauncherActivity {
     private static final String TAG = "HojrechiSplash";
+    private static final int BRAND_ORANGE = Color.rgb(249, 91, 0);
+
+    @Override
+    protected boolean shouldLaunchImmediately() {
+        // Set the matching bitmap before starting Chrome, on the SAME frame.
+        // There is no timer: warm-up begins immediately after setContentView.
+        return false;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // super.onCreate starts browser warm-up at once; no artificial delay.
+        // The base initializes the Chrome splash strategy but does not launch
+        // until our first frame is ready.
         super.onCreate(savedInstanceState);
         if (isFinishing()) return;
 
@@ -54,6 +67,17 @@ public final class HojrechiLauncherActivity extends LauncherActivity {
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         }
+        ImageView immediateSplash = new ImageView(this);
+        immediateSplash.setBackgroundColor(BRAND_ORANGE);
+        immediateSplash.setImageResource(R.drawable.twa_splash);
+        immediateSplash.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        immediateSplash.setContentDescription("حجره‌چی");
+        setContentView(immediateSplash);
+        Log.i(TAG, "Immediate branded splash visible");
+
+        // Never wait 1.5 seconds here. The TWA page loads under the transferred
+        // native splash; the website's companion overlay handles readiness.
+        launchTwa();
         Log.i(TAG, "Chrome-managed branded splash enabled; browser warm-up started");
     }
 
