@@ -10,8 +10,12 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.ImageView;
 
+import androidx.browser.customtabs.TrustedWebUtils;
 import androidx.browser.trusted.TrustedWebActivityDisplayMode;
+import androidx.browser.trusted.splashscreens.SplashScreenVersion;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import com.google.androidbrowserhelper.trusted.TwaLauncher;
+import com.google.androidbrowserhelper.trusted.TwaProviderPicker;
 
 /**
  * Draw the branded bitmap on the very first Activity frame, then immediately
@@ -25,6 +29,7 @@ import com.google.androidbrowserhelper.trusted.LauncherActivity;
 public final class HojrechiLauncherActivity extends LauncherActivity {
     private static final String TAG = "HojrechiSplash";
     private static final int BRAND_ORANGE = Color.rgb(249, 91, 0);
+    private static final String CHROME_PACKAGE = "com.android.chrome";
 
     @Override
     protected boolean shouldLaunchImmediately() {
@@ -79,6 +84,41 @@ public final class HojrechiLauncherActivity extends LauncherActivity {
         // native splash; the website's companion overlay handles readiness.
         launchTwa();
         Log.i(TAG, "Chrome-managed branded splash enabled; browser warm-up started");
+    }
+
+    @Override
+    @SuppressWarnings("removal")
+    protected TwaLauncher createTwaLauncher() {
+        // ABH normally prefers the user's default browser. Some TWA-capable
+        // browsers (notably Samsung Internet) do NOT implement splash transfer.
+        // They finish this native Activity before the page is painted, exposing
+        // an empty browser window during a slow cold launch.
+        TwaProviderPicker.Action selected =
+            TwaProviderPicker.pickProvider(getPackageManager());
+        boolean selectedTransfersSplash =
+            selected.launchMode == TwaProviderPicker.LaunchMode.TRUSTED_WEB_ACTIVITY &&
+            selected.provider != null &&
+            TrustedWebUtils.areSplashScreensSupported(
+                this, selected.provider, SplashScreenVersion.V1);
+
+        if (selectedTransfersSplash) {
+            Log.i(TAG, "Selected browser supports native splash transfer: " + selected.provider);
+            return super.createTwaLauncher();
+        }
+
+        if (TrustedWebUtils.areSplashScreensSupported(
+                this, CHROME_PACKAGE, SplashScreenVersion.V1)) {
+            // Use the library's task-based session constructor so existing TWA
+            // sessions keep their normal identity across launcher re-entries.
+            Log.i(TAG, "Preferring Chrome with splash transfer over: " + selected.provider);
+            return new TwaLauncher(this, CHROME_PACKAGE, getTaskId());
+        }
+
+        // A phone without Chrome must remain usable; ABH chooses its best
+        // available browser rather than blocking all customers at startup.
+        Log.w(TAG, "No available browser supports splash transfer; using default: "
+            + selected.provider);
+        return super.createTwaLauncher();
     }
 
     @Override

@@ -1,4 +1,4 @@
-name: Hojrechi TWA 1.5.6 build
+name: Hojrechi TWA 1.5.7 build
 on:
   push:
     branches: [hojrechi-twa-v1.5]
@@ -66,6 +66,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | head -n 8
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree app/build/outputs/apk/release/app-release-unsigned.apk AndroidManifest.xml | grep -A 2 'cafebazaar_twa' | grep -q 'cafebazaar_twa'
+          grep -q 'areSplashScreensSupported' app/src/main/java/com/hojrechi/app/HojrechiLauncherActivity.java
+          grep -q 'START_CHROME_BEFORE_ANIMATION_COMPLETE' app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           import zipfile
           p='app/build/outputs/apk/release/app-release-unsigned.apk'
@@ -92,14 +94,14 @@ jobs:
       - name: Upload debug for smoke-testing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.6-debug
+          name: Hojrechi-TWA-1.5.7-debug
           path: hojrechi-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 10
       - name: Upload unsigned release for offline Bazaar signing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.6-unsigned
+          name: Hojrechi-TWA-1.5.7-unsigned
           path: hojrechi-android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
@@ -117,7 +119,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.6-debug
+          name: Hojrechi-TWA-1.5.7-debug
           path: tested-apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
@@ -135,10 +137,11 @@ jobs:
             adb logcat -c
             adb shell am start -W -n com.hojrechi.app/com.hojrechi.app.HojrechiLauncherActivity
             sleep 8
-            adb logcat -d -v time -s HojrechiSplash:I > splash-timing.log
+            adb logcat -d -v time -s HojrechiSplash:I SplashScreenStrategy:W > splash-timing.log
             cat splash-timing.log
             grep -q 'Immediate branded splash visible' splash-timing.log
             grep -q 'Chrome-managed branded splash enabled' splash-timing.log
+            grep -E -q 'Selected browser supports native splash transfer|Preferring Chrome with splash transfer|No available browser supports splash transfer' splash-timing.log
             # The splash is transferred to the browser; delaying navigation
             # here would reproduce the black gap on slow phones.
             ! grep -q 'Opening trusted web activity after' splash-timing.log
@@ -148,6 +151,13 @@ jobs:
             adb shell screencap -p /sdcard/twa.png
             adb pull /sdcard/twa.png twa-smoke.png
             test -s twa-smoke.png
+            # The emulator displays a first-time fullscreen education dialog.
+            # Dismiss it and capture the app itself as additional visual evidence.
+            adb shell input tap 850 650
+            sleep 2
+            adb shell screencap -p /sdcard/twa-after-dialog.png
+            adb pull /sdcard/twa-after-dialog.png twa-after-dialog.png
+            test -s twa-after-dialog.png
       - name: Upload smoke-test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -155,6 +165,7 @@ jobs:
           name: Hojrechi-TWA-Android13-smoke
           path: |
             twa-smoke.png
+            twa-after-dialog.png
             android-crash.log
             splash-timing.log
           if-no-files-found: ignore
