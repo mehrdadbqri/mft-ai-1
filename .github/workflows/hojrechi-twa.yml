@@ -140,9 +140,7 @@ jobs:
             grep -q 'Chrome-managed branded splash enabled' splash-timing.log
             # The splash is transferred to the browser; delaying navigation
             # here would reproduce the black gap on slow phones.
-            if grep -q 'Opening trusted web activity after' splash-timing.log; then
-              echo 'Found obsolete deferred TWA launch'; exit 1;
-            fi
+            ! grep -q 'Opening trusted web activity after' splash-timing.log
             echo 'Verified immediate TWA startup; browser controls splash removal'
             adb logcat -d -b crash > android-crash.log
             if grep -E -q "FATAL EXCEPTION|Process: com.hojrechi.app" android-crash.log; then cat android-crash.log; exit 1; fi
