@@ -1,4 +1,4 @@
-name: Hojrechi TWA 1.5.4 build
+name: Hojrechi TWA 1.5.5 build
 on:
   push:
     branches: [hojrechi-twa-v1.5]
@@ -53,7 +53,11 @@ jobs:
               if r<235 or g<235 or b<235:continue
               pixels[x,y]=(r,g,b,0)
               q.extend([(x-1,y),(x+1,y),(x,y-1),(x,y+1)])
-          icon.resize((512,512),Image.Resampling.LANCZOS).save('app/src/main/res/drawable/app_icon.png',optimize=True)
+          plugin_assets='wordpress-plugin/hojrechi-twa-support/assets'
+          icon_512=icon.resize((512,512),Image.Resampling.LANCZOS)
+          icon_512.save('app/src/main/res/drawable/app_icon.png',optimize=True)
+          icon_512.save(plugin_assets+'/icon-512.png',optimize=True)
+          icon_512.resize((192,192),Image.Resampling.LANCZOS).save(plugin_assets+'/icon-192.png',optimize=True)
           PY
       - name: Compile debug and release
         run: gradle :app:assembleDebug :app:assembleRelease --stacktrace --no-daemon
@@ -70,18 +74,40 @@ jobs:
               assert any(n.startswith('classes') and n.endswith('.dex') for n in z.namelist())
               assert any(n.startswith('res/') and n.endswith('.png') for n in z.namelist())
           PY
+      - name: Validate and package WordPress loading bridge
+        run: |
+          php -l wordpress-plugin/hojrechi-twa-support/hojrechi-twa-support.php
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          plugin = Path('wordpress-plugin/hojrechi-twa-support')
+          statements = json.loads((plugin/'assetlinks.json').read_text())
+          assert any('delegate_permission/common.handle_all_urls' in x['relation'] and x['target']['package_name'] == 'com.hojrechi.app' and x['target']['namespace'] == 'android_app' for x in statements)
+          assert any('check_validation' in x['relation'] and x['target']['namespace'] == 'cafebazaar_twa' for x in statements)
+          assert (plugin/'assets/splash-logo.svg').is_file()
+          json.loads((plugin/'manifest.webmanifest').read_text())
+          PY
+          cd wordpress-plugin
+          zip -qr ../Hojrechi-TWA-WordPress-Plugin-v1.0.5.zip hojrechi-twa-support
       - name: Upload debug for smoke-testing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.4-debug
+          name: Hojrechi-TWA-1.5.5-debug
           path: hojrechi-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 10
       - name: Upload unsigned release for offline Bazaar signing
         uses: actions/upload-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.4-unsigned
+          name: Hojrechi-TWA-1.5.5-unsigned
           path: hojrechi-android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload matching WordPress companion
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hojrechi-TWA-WordPress-Plugin-1.0.5
+          path: hojrechi-android/Hojrechi-TWA-WordPress-Plugin-v1.0.5.zip
           if-no-files-found: error
           retention-days: 14
   smoke-test:
@@ -91,7 +117,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Hojrechi-TWA-1.5.4-debug
+          name: Hojrechi-TWA-1.5.5-debug
           path: tested-apk
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
@@ -111,8 +137,13 @@ jobs:
             sleep 8
             adb logcat -d -v time -s HojrechiSplash:I > splash-timing.log
             cat splash-timing.log
-            grep -q 'Branded splash visible' splash-timing.log
-            awk '/Opening trusted web activity after/ {duration=$(NF-1)} END {if (duration+0 < 1400) { print "Splash failed minimum 1400ms: " duration; exit 1 }; print "Verified branded splash duration " duration "ms" }' splash-timing.log
+            grep -q 'Chrome-managed branded splash enabled' splash-timing.log
+            # The splash is transferred to the browser; delaying navigation
+            # here would reproduce the black gap on slow phones.
+            if grep -q 'Opening trusted web activity after' splash-timing.log; then
+              echo 'Found obsolete deferred TWA launch'; exit 1;
+            fi
+            echo 'Verified immediate TWA startup; browser controls splash removal'
             adb logcat -d -b crash > android-crash.log
             if grep -E -q "FATAL EXCEPTION|Process: com.hojrechi.app" android-crash.log; then cat android-crash.log; exit 1; fi
             adb shell screencap -p /sdcard/twa.png

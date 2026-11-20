@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="HojrechiTwaTheme" parent="android:style/Theme.Translucent.NoTitleBar">
+    <item name="android:windowBackground">@color/brand_orange</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:navigationBarColor">@color/brand_orange</item>
+    <item name="android:statusBarColor">@color/brand_orange</item>
+    <!-- Android 12+ otherwise briefly displays the old app-launcher icon. -->
+    <item name="android:windowSplashScreenBackground">@color/brand_orange</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/twa_system_splash_blank</item>
+  </style>
+</resources>

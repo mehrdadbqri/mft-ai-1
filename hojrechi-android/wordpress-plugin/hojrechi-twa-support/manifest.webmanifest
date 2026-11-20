@@ -1,0 +1,27 @@
+{
+  "id": "https://hojrechi.com/",
+  "name": "حجره‌چی",
+  "short_name": "حجره‌چی",
+  "description": "فروشگاه آنلاین خرید نقدی و اقساطی حجره‌چی",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F95B00",
+  "theme_color": "#FAF6EF",
+  "icons": [
+    {
+      "src": "/wp-content/plugins/hojrechi-twa-support/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/wp-content/plugins/hojrechi-twa-support/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
